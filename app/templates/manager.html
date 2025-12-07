@@ -45,10 +45,11 @@
       <p>Yêu cầu chờ xử lý</p>
   </div>
 
-  <div class="card">
-      <h2 id="total_unpaid_this_month"></h2>
-      <p>Phòng chưa đóng phí</p>
-  </div>
+  <div class="card" id="unpaid_card">
+    <h2 id="total_unpaid_this_month"></h2>
+    <p>Phòng chưa đóng phí</p>
+    <p id="unpaid_this_month"></p>
+</div>
 </section>
 
 <section class="recent-requests">
@@ -83,10 +84,10 @@
         if (!response.ok) {
           if (response.status === 401) {
             alert("Please log in again!");
-            window.location.href = "/login.html";
+            window.location.href = "/login";
           } else if (response.status === 403) {
             alert("Access denied: not a manager");
-            window.location.href = "/login.html";
+            window.location.href = "/login";
           } else {
             alert("Failed to load dashboard");
           }
@@ -184,5 +185,53 @@ document.addEventListener("click", async (e) => {
 });
 
 </script>
-  
+
+<script>
+async function loadUnpaidRooms() {
+  const token = localStorage.getItem("access_token");
+
+  try {
+      const response = await fetch("/manager/fee-unpaid", {
+          headers: {
+              "Authorization": "Bearer " + token,
+              "Content-Type": "application/json"
+          }
+      });
+
+      if (!response.ok) {
+          if (response.status === 404) {
+              document.getElementById("unpaid_this_month").innerText = "Không có phòng nào";
+          } else {
+              throw new Error("Không thể lấy dữ liệu phí");
+          }
+          return;
+      }
+
+      const data = await response.json(); // mảng các phòng chưa đóng phí
+      const displayCount = 3;
+      let text = "";
+
+      if (data.length === 0) {
+          text = "Không có phòng nào";
+      } else {
+          // Lấy tối đa 3 phòng
+          const roomsToShow = data.slice(0, displayCount).map(r => r.room_id);
+          text = roomsToShow.join(", ");
+          if (data.length > displayCount) {
+              text += ", ...";
+          }
+      }
+
+      document.getElementById("unpaid_this_month").innerText = text;
+
+  } catch (error) {
+      console.error(error);
+      document.getElementById("unpaid_this_month").innerText = "Lỗi khi tải dữ liệu";
+  }
+}
+
+// Gọi hàm khi trang load
+loadUnpaidRooms();
+</script>
+
 {% endblock %}

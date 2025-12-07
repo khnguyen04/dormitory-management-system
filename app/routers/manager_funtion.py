@@ -3,7 +3,7 @@ from fastapi.templating import Jinja2Templates
 from fastapi.responses import HTMLResponse, JSONResponse
 from typing import Annotated, List, Optional
 from sqlalchemy.orm import Session
-from sqlalchemy import asc    
+from sqlalchemy import asc  , desc  
 from datetime import datetime
 
 from pydantic import BaseModel, EmailStr
@@ -212,7 +212,7 @@ async def list_rooms(
 ):
     return db.query(ViewRooms).all()
 
-@router.get("/room/{room_id}")
+@router.get("/room-info/{room_id}")
 async def get_room_by_id(
     room_id: str,
     db: Annotated[Session, Depends(get_db)],
@@ -271,8 +271,11 @@ async def delete_room(
     return {"detail": f"Room {room_id} đã được xóa thành công"}
 
 
-@router.get("/room-detail/{room_id}/all")
-async def get_room_by_id(
+# @router.get("/room-detail/{room_id}/all")
+# async def get_room_detail_by_id(
+
+@router.get("/room/{room_id}")
+async def get_room_detail_by_id(
     room_id: str,
     db: Annotated[Session, Depends(get_db)],
     current_user: Annotated[Account, Depends(get_current_manager)]
@@ -287,6 +290,7 @@ async def get_room_by_id(
     room_info = {
         "room_id": first_room.room_id,
         "price_per_month": first_room.price_per_month,
+        "room_type": first_room.room_type,
         "max_people": first_room.max_people,
         "current_people": first_room.current_people
     }
@@ -331,7 +335,8 @@ async def create_student_by_manager(
         password_hash=hashed_password,
         fullname=data.fullname,
         phone=data.phone,
-        email=data.email
+        email=data.email,
+        role='student'
     )
     db.add(account)
     db.flush()
@@ -451,7 +456,11 @@ async def create_rental(
     # Lấy Student theo account_id
     student = db.query(Student).filter(Student.account_id == account.account_id).first()
     if not student:
-        raise HTTPException(status_code=404, detail="Student record not found")
+        raise HTTPException(status_code=404, detail="Student not found")
+
+    existing_rent = db.query(RentalInformation).filter(RentalInformation.account_id == student.account_id).first()
+    if existing_rent:
+        raise HTTPException(status_code=400, detail="This student has a rental contract")
 
     # Lấy phòng
     room = db.query(Rooms).filter(Rooms.room_id == room_id).first()
@@ -510,15 +519,22 @@ async def delete_rent(
     db: Annotated[Session, Depends(get_db)],
     current_user: Annotated[Account, Depends(get_current_manager)]
 ):
-    # Lấy phòng theo room_id
+    # Lấy hợp đồng thuê theo account_id
     rent = db.query(RentalInformation).filter(RentalInformation.account_id == account_id).first()
     if not rent:
         raise HTTPException(status_code=404, detail="Rent not found")
 
-    # Xóa phòng
+    # Cập nhật số người hiện tại trong phòng
+    if rent.room_id:
+        room = db.query(Rooms).filter(Rooms.room_id == rent.room_id).first()
+        if room and room.current_people > 0:
+            room.current_people -= 1
+
+    # Xóa hợp đồng thuê
     db.delete(rent)
     db.commit()
     return {"detail": f"Hợp đồng đã được xóa thành công"}
+
 # ============================================================
 # UTILITIES MANAGEMENT
 # ============================================================
@@ -658,7 +674,12 @@ async def get_fees_by_room(
     current_user: Annotated[Account, Depends(get_current_manager)],
     room_id: str
 ):
-    records = db.query(ViewFee).filter(ViewFee.room_id == room_id).all()
+    records = db.query(ViewFee).filter(
+        ViewFee.room_id == room_id
+    ).order_by(
+        desc(ViewFee.year), 
+        desc(ViewFee.month)
+    ).all()
 
     if not records:
         raise HTTPException(status_code=404, detail="No fee records found")
@@ -679,6 +700,38 @@ async def get_fees_by_room(
         })
     
     return result
+
+@router.delete("/fee-delete/{room_id}/{year}/{month}")
+async def fee_delete(
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[Account, Depends(get_current_manager)],
+    room_id: str, year: int, month: int
+):
+    # --- Xóa Fee ---
+    fee = db.query(Fee).filter(
+        Fee.room_id == room_id,
+        Fee.year == year,
+        Fee.month == month
+    ).first()
+
+    if not fee:
+        raise HTTPException(status_code=404, detail="Fee not found")
+
+    # --- Xóa Utility ---
+    utility = db.query(Utility).filter(
+        Utility.room_id == room_id,
+        Utility.year == year,
+        Utility.month == month
+    ).first()
+
+    if utility:
+        db.delete(utility)
+
+    # Xóa fee cuối cùng
+    db.delete(fee)
+    db.commit()
+
+    return {"message": "Fee & Utility deleted successfully"}
 
 # ============================================================
 # REQUEST

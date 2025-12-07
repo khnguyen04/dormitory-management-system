@@ -10,7 +10,32 @@
 <section>
   <!-- Thông tin phòng -->
   <div id="room-info" class="room-info"></div>
+  <!-- Thông tin utility -->
+  <a id="btnAddUtility" class="action__button" >➕ Cập nhật điện nước</a>
+  <section id="formSection" style="display:none; margin-top: 20px;">
 
+    <form id="createRoomForm">
+      <label>
+        Year:
+        <input  id="year" type="number" name="year" required>
+      </label>
+      <label>
+        Month:
+        <input  id="month" type="number" name="month" required>
+      </label>
+      <label>
+        Số điện:
+        <input type="number" name="num_elec" required>
+      </label>
+      <label> 
+        Số nước:
+        <input type="number" name="num_water" required>
+      </label>
+      <button type="submit">Thêm</button>
+    </form>
+    
+  
+  </section>
   <!-- Danh sách sinh viên -->
   <h2>Danh sách sinh viên</h2>
   <table id="students-info" class="students-table">
@@ -53,7 +78,7 @@ const room_id = "{{ room_id }}";
 async function loadRoom(room_id) {
     try {
         const token = localStorage.getItem("access_token");
-        const response = await fetch(`/manager/room-detail/${room_id}/all`, {
+        const response = await fetch(`/manager/room/${room_id}`, {
             method: "GET",
             headers: {
                 "Authorization": "Bearer " + token
@@ -119,7 +144,11 @@ async function loadUtility(room_id) {
                 <td>${u.water_fee.toLocaleString()} (${u.water_used})</td>
                 <td>${u.room_fee.toLocaleString()}</td>
                 <td>${u.total_fee.toLocaleString()}</td>
-                <td>${u.is_paid ? "Đã đóng" : "Chưa đóng"}</td>
+                <td>
+                  ${u.is_paid 
+                      ? "Đã đóng" 
+                      : `Chưa đóng <button class="delete-btn" data-room="${u.room_id}"  data-year="${u.year}" data-month="${u.month}">Xóa</button>`}
+                </td>
             `;
             tbody.appendChild(tr);
         });
@@ -130,6 +159,106 @@ async function loadUtility(room_id) {
 }
 
 loadUtility(room_id);
+
+
+</script>
+<script>
+  // Add room btn
+  const btnAddRoom = document.getElementById('btnAddUtility');
+  const formSection = document.getElementById('formSection');
+
+  btnAddRoom.addEventListener('click', (e) => {
+    e.preventDefault(); // ngăn reload
+    formSection.style.display = 'block'; // hiển thị form
+
+    // Lấy năm và tháng hiện tại
+    const now = new Date();
+    const currentYear = now.getFullYear();
+    const currentMonth = now.getMonth() + 1; // JS tính từ 0 → 11
+
+    // Điền vào input và khóa
+    const yearInput = document.getElementById("year");
+    const monthInput = document.getElementById("month");
+
+    yearInput.value = currentYear;
+    monthInput.value = currentMonth;
+
+    yearInput.readOnly = true;
+    monthInput.readOnly = true;
+
+});
+
+
+  const form = document.getElementById("createRoomForm");
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault(); // ngăn reload trang
+    
+      const formData = new FormData(form);
+    
+      // Chuyển sang object
+      const data = {
+        room_id: room_id,
+        year: parseInt(formData.get("year")),
+        month: parseInt(formData.get("month")),
+        num_elec: parseFloat(formData.get("num_elec")),
+        num_water:parseFloat(formData.get("num_water"))
+      };
+    
+      try {
+        let response;
+        const token = localStorage.getItem("access_token"); 
+        response = await fetch("/manager/utility/create", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "Authorization": "Bearer " + token
+            },
+            body: JSON.stringify(data)
+          });
+          const result = await response.json();
+          // alert("Tạo thành công");
+          location.reload();
+        
+  
+        if (!response.ok) {
+          alert("Error: " + (result.detail || JSON.stringify(result))); 
+          return;
+        }
+    
+        form.reset(); 
+      } catch (err) {
+        alert("Lỗi: " + err.message);
+      }
+    });
 </script>
 
+<script>
+  // Xử lý nút Xóa
+  document.addEventListener("click", async (e) => {
+      if (e.target.classList.contains("delete-btn")) {
+        const room_id = e.target.dataset.room;
+        const year = e.target.dataset.year;
+        const month = e.target.dataset.month;
+
+        if (confirm("Bạn có chắc muốn xóa không?")) {
+          // Gọi API delete ở đây
+          try{
+            const token = localStorage.getItem("access_token");
+            const response = await fetch(`/manager/fee-delete/${room_id}/${year}/${month}`, {
+              method: "DELETE",
+              headers: {
+                "Authorization": "Bearer " + token,
+                "Content-Type": "application/json"
+              }
+            });
+            const result = await response.json();
+            alert(result.message);
+            location.reload();
+          }catch (err) {
+          alert("Error: " + err.message);
+          }
+        }
+      }
+    });
+</script>
 {% endblock %}

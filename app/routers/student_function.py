@@ -254,13 +254,14 @@ async def pay_fee(
             detail=f"Insufficient balance. Your balance: {student.balance}, Fee: {fee_record.total_fee}"
         )
 
-    # Trừ tiền
-    student.balance -= fee_record.total_fee
+    try:
+        student.balance -= fee_record.total_fee
+        fee_record.is_paid = True
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise HTTPException(status_code=500, detail="Payment failed")
 
-    # Cập nhật trạng thái
-    fee_record.is_paid = True
-
-    db.commit()
     db.refresh(student)
     db.refresh(fee_record)
 

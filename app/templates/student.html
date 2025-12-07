@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %} Dashboard Sinh viên {% endblock %}
+{% block title %} Sinh viên {% endblock %}
 
 {% block content %}
 <header class="dashboard__header">
@@ -151,7 +151,7 @@
 <script>
 const token = localStorage.getItem("access_token");
 if (!token) {
-    window.location.href = "/login.html"; 
+    window.location.href = "/login"; 
 }
 
 /* ============================
@@ -311,6 +311,18 @@ async function loadMyRequest() {
   });
 }
 
+async function loadBalance() {
+  const res = await fetch("/student/balance", {
+    headers: { "Authorization": "Bearer " + token }
+  });
+
+  if (!res.ok) return;
+
+  const data = await res.json(); // { balance: 123456 }
+
+  document.getElementById("balance-amount").textContent =
+    data.balance.toLocaleString() + " đ";
+}
 /* ============================
    LOAD ALL ON PAGE LOAD
 ============================ */
@@ -325,7 +337,8 @@ async function payFee(year, month) {
   });
 
   if (!res.ok) {
-    alert("Có lỗi xảy ra, vui lòng thử lại.");
+    const err = await res.json().catch(() => ({ detail: "Unknown error" }));
+    alert("Lỗi: " + (err.detail || JSON.stringify(err)));
     return;
   }
 
@@ -334,19 +347,11 @@ async function payFee(year, month) {
 
   // Load lại phí để cập nhật trạng thái
   loadFee();
+  loadBalance();
+
 }
-async function loadBalance() {
-  const res = await fetch("/student/balance", {
-    headers: { "Authorization": "Bearer " + token }
-  });
 
-  if (!res.ok) return;
 
-  const data = await res.json(); // { balance: 123456 }
-
-  document.getElementById("balance-amount").textContent =
-    data.balance.toLocaleString() + " đ";
-}
 
 loadBalance();
 

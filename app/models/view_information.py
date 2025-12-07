@@ -7,6 +7,7 @@ class ViewInformation(Base):
 
     room_id = Column(String, primary_key=True)
     price_per_month = Column(Integer)
+    room_type = Column(String)
     max_people = Column(Integer)
     current_people = Column(Integer)
 
