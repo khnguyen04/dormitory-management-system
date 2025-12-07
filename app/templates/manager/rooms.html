@@ -1,0 +1,306 @@
+{% extends "base.html" %}
+
+{% block title %}Home Page{% endblock %}
+
+{% block content %}
+<header class="dashboard__header">
+  <h1 id="greeting">Xin chào, </h1>
+
+</header>
+
+<section">
+  <a id="btnAddRoom" class="action__button" >➕ Tạo phòng</a>
+</section>
+
+<!-- Form tạo phòng (ẩn ban đầu) -->
+<section id="formSection" style="display:none; margin-top: 20px;">
+
+  <form id="createRoomForm">
+    <label>
+      Room ID:
+      <input type="text" name="room_id" required>
+    </label>
+    <label>
+      Mô tả phòng:
+      <input type="text" name="room_type" required>
+    </label>
+    <label>
+      Giá phòng (Tháng):
+      <input type="number" name="price_per_month" required>
+    </label>
+    <label>
+      Số người tối đa:
+      <input type="number" name="max_people" required>
+    </label>
+    <button type="submit">Tạo phòng</button>
+  </form>
+  
+
+</section>
+
+<section>
+  <div id="roomsContainer"></div>
+</section>
+
+  <script>
+    // Load trang
+    async function loadDashboard() {
+      try {
+        const token = localStorage.getItem("access_token");
+        const response = await fetch("/manager/dashboard", {
+            method: "GET",
+            headers: {
+                "Authorization": "Bearer " + token
+            }
+        });
+
+        if (!response.ok) {
+          if (response.status === 401) {
+            alert("Please log in again!");
+            window.location.href = "/login.html";
+          } else if (response.status === 403) {
+            alert("Access denied: not a manager");
+            window.location.href = "/login.html";
+          } else {
+            alert("Failed to load dashboard");
+          }
+          return;
+        }
+
+        const data = await response.json();
+        document.getElementById("greeting").textContent = "Xin chào, " + data.fullname;
+      } catch (err) {
+        alert("Error: " + err.message);
+      }
+    }
+
+    loadDashboard();
+  </script>
+
+  <script>
+    // Load room
+    async function loadRooms(){
+        const token = localStorage.getItem("access_token");
+        try {
+            const response = await fetch("/manager/room/list", {
+                method: "GET",
+                headers: {
+                    "Authorization": "Bearer " + token
+                }
+            });
+    
+            const rooms = await response.json();
+    
+            const container = document.getElementById("roomsContainer");
+            container.innerHTML = ""; // Xóa dữ liệu cũ
+    
+            // Tạo bảng
+            let tableHTML = `
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Mô tả phòng</th>
+                            <th>Giá phòng</th>
+                            <th>Số người</th>
+                            <th style="width:20%">Thêm</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+            `;
+    
+            rooms.forEach(room => {
+                tableHTML += `
+                    <tr>
+                        <td>${room.room_id}</td>
+                        <td>${room.room_type}</td>
+                        <td>${room.price_per_month.toLocaleString()} VND</td>
+                        <td>${room.current_people}/${room.max_people}</td>
+                        <td>
+                          <button class="view-btn" data-id="${room.room_id}">Xem</button>
+                          <button class="update-btn" data-id="${room.room_id}">Update</button>
+                          <button class="delete-btn" data-id="${room.room_id}">Xóa</button>
+                        </td>
+                    </tr>
+                `;
+            });
+    
+            tableHTML += `
+                    </tbody>
+                </table>
+            `;
+    
+            container.innerHTML = tableHTML;
+    
+        } catch (error) {
+            console.error("Error:", error);
+            container.innerHTML = "<p>Không thể tải danh sách phòng.</p>";
+        }
+    }
+    
+    loadRooms();
+  </script>
+
+  <script>
+    // Add room btn
+    const btnAddRoom = document.getElementById('btnAddRoom');
+    const formSection = document.getElementById('formSection');
+
+    btnAddRoom.addEventListener('click', (e) => {
+        e.preventDefault(); // ngăn reload
+        formSection.style.display = 'block'; // hiển thị form
+    });
+
+  </script>
+
+  <script>
+    // room event
+    const form = document.getElementById("createRoomForm");
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault(); // ngăn reload trang
+    
+      const formData = new FormData(form);
+    
+      // Chuyển sang object
+      const data = {
+        room_id: formData.get("room_id"),
+        room_type: formData.get("room_type"),
+        price_per_month: parseFloat(formData.get("price_per_month")),
+        max_people: parseInt(formData.get("max_people"))
+      };
+    
+      try {
+        let response;
+        const token = localStorage.getItem("access_token"); 
+        if (form.dataset.updateId) {
+          const room_id = form.dataset.updateId;
+          response = await fetch(`/manager/room/update/${room_id}`, {
+          method: "PUT",
+          headers: {
+            "Authorization": "Bearer " + token,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify(data)
+          });
+          const result = await response.json();
+          alert("Cập nhật phòng thành công: " + result.room_id);
+          location.reload();
+        }
+        else {
+          response = await fetch("/manager/room/create", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "Authorization": "Bearer " + token
+            },
+            body: JSON.stringify(data)
+          });
+          const result = await response.json();
+          alert("Tạo phòng thành công: " + result.room_id);
+          location.reload();
+        }
+    
+        if (!response.ok) {
+          const err = await response.json();
+          alert("Error: " + (err.detail || JSON.stringify(err))); 
+          return;
+        }
+    
+        form.reset(); 
+      } catch (err) {
+        alert("Lỗi: " + err.message);
+      }
+    });
+  </script>
+
+  <script>
+    // Xử lý nút Update
+    document.addEventListener("click", async (e) => {
+      if (e.target.classList.contains("update-btn")) {
+        const room_id = e.target.dataset.id;
+        // Gọi API update ở đây
+        try {
+          const token = localStorage.getItem("access_token");
+          const response = await fetch(`/manager/room/${room_id}`, {
+            method: "GET",
+            headers: {
+              "Authorization": "Bearer " + token,
+              "Content-Type": "application/json"
+            }
+          });
+
+          if (!response.ok) throw new Error("Không thể lấy dữ liệu phòng");
+          
+          const data = await response.json();
+          formSection.style.display = 'block';
+          // Lấy form và điền dữ liệu
+          const form = document.getElementById("createRoomForm");
+          form.room_id.value = data.room_id;             // nếu muốn khóa room_id thì thêm form.room_id.disabled = true;
+          form.room_id.readOnly = true;
+
+          form.room_type.value = data.room_type;
+          form.price_per_month.value = data.price_per_month;
+          form.max_people.value = data.max_people;
+
+          // Gọi API update
+          form.dataset.updateId = room_id;
+          const submitBtn = form.querySelector("button[type=submit]");
+          submitBtn.textContent = "Cập nhật";
+
+        } catch (err) {
+          alert("Error: " + err.message);
+        }
+      }
+    });
+
+    // Xử lý nút Xóa
+    document.addEventListener("click", async (e) => {
+      if (e.target.classList.contains("delete-btn")) {
+        const room_id = e.target.dataset.id;
+        if (confirm("Bạn có chắc muốn xóa không?")) {
+          // Gọi API delete ở đây
+          try{
+            const token = localStorage.getItem("access_token");
+            const response = await fetch(`/manager/room/delete/${room_id}`, {
+              method: "DELETE",
+              headers: {
+                "Authorization": "Bearer " + token,
+                "Content-Type": "application/json"
+              }
+            });
+            const result = await response.json();
+            alert(result.detail);
+            location.reload();
+          }catch (err) {
+          alert("Error: " + err.message);
+          }
+        }
+      }
+    });
+
+    document.addEventListener("click", async (e) => {
+      if (e.target.classList.contains("view-btn")) {
+        const room_id = e.target.dataset.id;
+          // Gọi API 
+          // try{
+          //   const token = localStorage.getItem("access_token");
+          //   const response = await fetch(`/manager/room-detail/${room_id}`, {
+          //     method: "GET",
+          //     headers: {
+          //       "Authorization": "Bearer " + token,
+          //       "Content-Type": "application/json"
+          //     }
+          //   });
+          //   const result = await response.json();
+          //   // alert(result.detail);
+          //   // location.reload();
+            
+          // }catch (err) {
+          // alert("Error: " + err.message);
+          // }
+          window.location.href = `/manager/room-detail/${room_id}`;
+      }
+    });
+
+  </script>
+{% endblock %}

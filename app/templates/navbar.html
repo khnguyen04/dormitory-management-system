@@ -1,0 +1,50 @@
+<!-- navbar.html -->
+<div class="navbar">
+  <div class="logo">Dormitory TDTU</div>
+    <nav class="nav-links">
+        {% if role != "student" %}
+              <a href="/manager">Dashboard</a>
+              <a href="/manager/students">Sinh viên</a>
+              <a href="/manager/rooms">Phòng</a>
+              <a href="/manager/rents">Hợp đồng</a>
+        {% endif %}
+    </nav>
+    <div class="user-info">
+        <a href="#" id="logout-btn" style="color: white;"><span>Đăng xuất</span></a>
+  </div>
+</div>
+
+<style>
+.navbar {
+    background: #1e3a8a;
+    color: white;
+    padding: 15px 30px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.navbar .logo {
+    font-size: 20px;
+    font-weight: 700;
+}
+
+.nav-links a {
+    color: white;
+    margin: 0 12px;
+    text-decoration: none;
+    font-weight: 500;
+}
+
+.nav-links a:hover {
+    text-decoration: underline;
+}
+</style>
+<script>
+
+document.getElementById("logout-btn").addEventListener("click", function () {
+    localStorage.removeItem("access_token");
+    window.location.href = "/login";  
+});
+
+</script>

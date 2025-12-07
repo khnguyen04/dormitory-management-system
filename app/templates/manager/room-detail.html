@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+
+{% block title %}Chi tiết phòng{% endblock %}
+
+{% block content %}
+<header class="dashboard__header">
+  <h1 id="greeting">Chi tiết phòng {{ room_id }}</h1>
+</header>
+
+<section>
+  <!-- Thông tin phòng -->
+  <div id="room-info" class="room-info"></div>
+
+  <!-- Danh sách sinh viên -->
+  <h2>Danh sách sinh viên</h2>
+  <table id="students-info" class="students-table">
+    <thead>
+      <tr>
+        <th>STT</th>
+        <th>Mã sinh viên</th>
+        <th>Họ và tên</th>
+        <th>Email</th>
+        <th>Điện thoại</th>
+      </tr>
+    </thead>
+    <tbody>
+      <!-- JS sẽ điền dữ liệu vào đây -->
+    </tbody>
+
+  </table>
+    <!-- Danh sách sinh viên -->
+    <h2>Danh sách lệ phí</h2>
+    <table id="fees-info" class="fees-table">
+      <thead>
+        <tr>
+          <th>Tháng/Năm</th>
+          <th>Số điện tiêu thụ</th>
+          <th>Số nước tiêu thụ</th>
+          <th>Tiền phòng</th>
+          <th>Tổng tiền</th>
+          <th>Trạng thái</th>
+        </tr>
+      </thead>
+      <tbody>
+        <!-- JS sẽ điền dữ liệu vào đây -->
+      </tbody>
+    </table>
+</section>
+
+<script>
+const room_id = "{{ room_id }}"; 
+
+async function loadRoom(room_id) {
+    try {
+        const token = localStorage.getItem("access_token");
+        const response = await fetch(`/manager/room-detail/${room_id}/all`, {
+            method: "GET",
+            headers: {
+                "Authorization": "Bearer " + token
+            }
+        });
+
+        if (!response.ok) throw new Error("Không thể lấy dữ liệu phòng");
+
+        const data = await response.json();
+
+        // Hiển thị thông tin phòng
+        const roomDiv = document.getElementById("room-info");
+        roomDiv.innerHTML = `
+          <p><strong>Mã phòng:</strong> ${data.room.room_id}</p>
+          <p><strong>Giá / tháng:</strong> ${data.room.price_per_month.toLocaleString()} VNĐ</p>
+          <p><strong>Số người:</strong> ${data.room.current_people}/${data.room.max_people}</p>
+        `;
+
+        // Hiển thị danh sách sinh viên
+        const tbody = document.querySelector("#students-info tbody");
+        tbody.innerHTML = ""; // Xóa dữ liệu cũ
+        data.students.forEach((student, index) => {
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+                <td>${index + 1}</td>
+                <td>${student.username}</td>
+                <td>${student.fullname}</td>
+                <td>${student.email}</td>
+                <td>${student.phone}</td>
+            `;
+            tbody.appendChild(tr);
+        });
+
+    } catch (err) {
+        alert("Error: " + err.message);
+    }
+}
+
+loadRoom(room_id);
+/////////////////////////////////////////////////////////////
+async function loadUtility(room_id) {
+    try {
+        const token = localStorage.getItem("access_token");
+        const response = await fetch(`/manager/fee/${room_id}`, {
+            method: "GET",
+            headers: {
+                "Authorization": "Bearer " + token
+            }
+        });
+
+        if (!response.ok) throw new Error("Không thể lấy dữ liệu phòng");
+
+        const data = await response.json();
+
+        // Hiển thị danh sách 
+        const tbody = document.querySelector("#fees-info tbody");
+        tbody.innerHTML = ""; // Xóa dữ liệu cũ
+        data.forEach((u, index) => {
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+                <td>${u.month}/${u.year}</td>
+                <td>${u.electricity_fee.toLocaleString()} (${u.electricity_used})</td>
+                <td>${u.water_fee.toLocaleString()} (${u.water_used})</td>
+                <td>${u.room_fee.toLocaleString()}</td>
+                <td>${u.total_fee.toLocaleString()}</td>
+                <td>${u.is_paid ? "Đã đóng" : "Chưa đóng"}</td>
+            `;
+            tbody.appendChild(tr);
+        });
+
+    } catch (err) {
+        alert("Error: " + err.message);
+    }
+}
+
+loadUtility(room_id);
+</script>
+
+{% endblock %}

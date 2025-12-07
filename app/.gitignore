@@ -1,0 +1,8 @@
+.env
+__pycache__
+jwt_handler.py 
+services
+
+
+main.py 
+database.py

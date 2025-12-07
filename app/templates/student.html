@@ -1,0 +1,361 @@
+{% extends "base.html" %}
+{% block title %} Dashboard Sinh viên {% endblock %}
+
+{% block content %}
+<header class="dashboard__header">
+  <h1 id="greeting">Xin chào, </h1>
+</header>
+
+<style>
+  .card {
+    background: white;
+    padding: 15px;
+    border-radius: 8px;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    width: 250px;
+  }
+  .cards {
+    display: flex;
+    gap: 20px;
+    margin-bottom: 25px;
+  }
+  .section-box {
+    background: white;
+    padding: 15px;
+    margin-top: 25px;
+    border-radius: 8px;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+  }
+  table {
+    width: 100%;
+    margin-top: 10px;
+    border-collapse: collapse;
+  }
+  th, td {
+    border-bottom: 1px solid #ddd;
+    padding: 8px;
+  }
+
+  .paid { color: green; font-weight: bold; }
+  .unpaid { color: red; font-weight: bold; }
+
+  .btn-send {
+    background: #2563eb;
+    color: white;
+    padding: 8px 15px;
+    border-radius: 6px;
+    border: none;
+    cursor: pointer;
+  }
+</style>
+
+<div class="cards">
+  <div class="card" id="balance-card">
+    <h3>Số dư ví</h3>
+    <p id="balance-amount" style="font-size: 20px; font-weight: bold; color:#2563eb;">
+      0 đ
+    </p>
+  </div>
+</div>
+
+
+<!-- ======================== -->
+<!-- 1) THÔNG TIN QUẢN LÝ -->
+<!-- ======================== -->
+<div class="section-box">
+  <h2>Thông tin người quản lý</h2>
+  <ul id="manager-info"></ul>
+</div>
+
+<!-- ======================== -->
+<!-- 2) THÔNG TIN PHÒNG -->
+<!-- ======================== -->
+<div class="section-box">
+  <h2>Thông tin phòng của bạn</h2>
+  <div id="room-info"></div>
+
+  <h3>Danh sách sinh viên trong phòng</h3>
+  <table>
+    <thead>
+      <tr>
+        <th>Họ tên</th>
+        <th>Email</th>
+        <th>SĐT</th>
+        <th>Ngày vào</th>
+      </tr>
+    </thead>
+    <tbody id="student-list"></tbody>
+  </table>
+</div>
+
+<!-- ======================== -->
+<!-- 3) ĐIỆN NƯỚC -->
+<!-- ======================== -->
+<div class="section-box">
+  <h2>Chỉ số điện nước</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Năm</th>
+        <th>Tháng</th>
+        <th>Điện cũ</th>
+        <th>Điện mới</th>
+        <th>Nước cũ</th>
+        <th>Nước mới</th>
+      </tr>
+    </thead>
+    <tbody id="utility-list"></tbody>
+  </table>
+</div>
+
+<!-- ======================== -->
+<!-- 4) TIỀN PHÍ PHÒNG -->
+<!-- ======================== -->
+<div class="section-box">
+  <h2>Tra cứu tiền phòng</h2>
+
+  <label>Năm: </label>
+  <input type="number" id="year" value="2025" min="2020">
+
+  <label>Tháng: </label>
+  <input type="number" id="month" value="10" min="1" max="12">
+
+  <button class="btn-send" onclick="loadFee()">Xem phí</button>
+
+  <div id="fee-result" style="margin-top: 15px;"></div>
+</div>
+
+<!-- ======================== -->
+<!-- 5) GỬI YÊU CẦU -->
+<!-- ======================== -->
+<div class="section-box">
+  <h2>Gửi yêu cầu đến quản lý</h2>
+
+  <textarea id="request-msg" rows="3" style="width:100%;"></textarea>
+  <br><br>
+  <button class="btn-send" onclick="sendRequest()">Gửi yêu cầu</button>
+
+  <h3 style="margin-top:20px;">Yêu cầu của bạn</h3>
+  <table>
+    <thead>
+      <tr>
+        <th>Nội dung</th>
+        <th>Thời gian</th>
+        <th>Trạng thái</th>
+      </tr>
+    </thead>
+    <tbody id="request-list"></tbody>
+  </table>
+</div>
+
+<script>
+const token = localStorage.getItem("access_token");
+if (!token) {
+    window.location.href = "/login.html"; 
+}
+
+/* ============================
+   LOAD MANAGER INFORMATION
+============================ */
+async function loadManager() {
+  const res = await fetch("/student/view/manager", {
+    headers: { "Authorization": "Bearer " + token }
+  });
+  const data = await res.json();
+
+  const box = document.getElementById("manager-info");
+  box.innerHTML = "";
+  data.forEach(m => {
+    box.innerHTML += `<li>${m.fullname} – ${m.phone} – ${m.email}</li>`;
+  });
+}
+
+/* ============================
+   LOAD ROOM INFORMATION
+============================ */
+async function loadRoom() {
+  const res = await fetch("/student/view/room", {
+    headers: { "Authorization": "Bearer " + token }
+  });
+  const data = await res.json();
+
+  document.getElementById("greeting").textContent = "Xin chào, " + data.students[0].fullname;
+
+  document.getElementById("room-info").innerHTML = `
+    <p><b>Phòng:</b> ${data.room.room_id}</p>
+    <p><b>Số chỗ tối đa:</b> ${data.room.max_people}</p>
+    <p><b>Số người hiện tại:</b> ${data.room.current_people}</p>
+    <p><b>Tiền phòng:</b> ${data.room.price_per_month.toLocaleString()} đ</p>
+  `;
+
+  const tbody = document.getElementById("student-list");
+  tbody.innerHTML = "";
+  data.students.forEach(s => {
+    const d = new Date(s.room_rental_date);
+    tbody.innerHTML += `
+      <tr>
+        <td>${s.fullname}</td>
+        <td>${s.email}</td>
+        <td>${s.phone}</td>
+        <td>${d.getDate()}/${d.getMonth()+1}/${d.getFullYear()}</td>
+      </tr>`;
+  });
+}
+
+/* ============================
+   LOAD UTILITY
+============================ */
+async function loadUtility() {
+  const res = await fetch("/student/view/utility", {
+    headers: { "Authorization": "Bearer " + token }
+  });
+  const data = await res.json();
+
+  const tbody = document.getElementById("utility-list");
+  tbody.innerHTML = "";
+
+  data.forEach(u => {
+    tbody.innerHTML += `
+      <tr>
+        <td>${u.year}</td>
+        <td>${u.month}</td>
+        <td>${u.num_electricity_old}</td>
+        <td>${u.num_electricity_new}</td>
+        <td>${u.num_water_old}</td>
+        <td>${u.num_water_new}</td>
+      </tr>`;
+  });
+}
+
+/* ============================
+   LOAD FEE
+============================ */
+async function loadFee() {
+  const year = document.getElementById("year").value;
+  const month = document.getElementById("month").value;
+
+  const res = await fetch(`/student/total_fee/${year}/${month}`, {
+    headers: { "Authorization": "Bearer " + token }
+  });
+
+  if (!res.ok) {
+    document.getElementById("fee-result").innerHTML = "<p style='color:red;'>Không có dữ liệu</p>";
+    return;
+  }
+
+  const f = await res.json();
+
+  document.getElementById("fee-result").innerHTML = `
+    <p>💵 <b>Tiền phòng:</b> ${f.room_fee.toLocaleString()} đ</p>
+    <p>⚡ <b>Tiền điện:</b> ${f.electricity_fee.toLocaleString()} đ</p>
+    <p>🚿 <b>Tiền nước:</b> ${f.water_fee.toLocaleString()} đ</p>
+    <p>📌 <b>Tổng cộng:</b> ${f.total_fee.toLocaleString()} đ</p>
+    <p>📌 <b>Trạng thái:</b>
+      <span class="${f.is_paid ? "paid" : "unpaid"}">
+        ${f.is_paid ? "ĐÃ ĐÓNG" : "CHƯA ĐÓNG"}
+      </span>
+    </p>
+    ${!f.is_paid ? `
+      <button class="btn-send" onclick="payFee(${year}, ${month})">
+        💳 Đóng tiền
+      </button>
+    `: ""}
+  `;
+}
+
+/* ============================
+   SEND REQUEST
+============================ */
+async function sendRequest() {
+  const msg = document.getElementById("request-msg").value.trim();
+  if (!msg) return alert("Vui lòng nhập nội dung!");
+
+  const res = await fetch("/student/create_request", {
+    method: "POST",
+    headers: {
+      "Authorization": "Bearer " + token,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({ message: msg })
+  });
+
+  if (res.ok) {
+    alert("Gửi yêu cầu thành công!");
+    document.getElementById("request-msg").value = "";
+    loadMyRequest();
+  }
+}
+
+/* ============================
+   LOAD REQUEST OF STUDENT
+============================ */
+async function loadMyRequest() {
+  const res = await fetch("/student/request", {
+    headers: { "Authorization": "Bearer " + token }
+  });
+  const data = await res.json();
+
+  const tbody = document.getElementById("request-list");
+  tbody.innerHTML = "";
+
+  data.forEach(r => {
+    const d = new Date(r.created_at);
+    tbody.innerHTML += `
+      <tr>
+        <td>${r.message}</td>
+        <td>${d.getDate()}/${d.getMonth()+1} ${d.getHours()}:${d.getMinutes()}</td>
+        <td class="${r.status ? "paid" : "unpaid"}">
+          ${r.status ? "ĐÃ XỬ LÝ" : "ĐANG XỬ LÝ"}
+        </td>
+      </tr>`;
+  });
+}
+
+/* ============================
+   LOAD ALL ON PAGE LOAD
+============================ */
+async function payFee(year, month) {
+  if (!confirm("Bạn chắc chắn muốn đóng tiền tháng này?")) return;
+
+  const res = await fetch(`/student/pay_fee/${year}/${month}`, {
+    method: "PUT",
+    headers: {
+      "Authorization": "Bearer " + token
+    }
+  });
+
+  if (!res.ok) {
+    alert("Có lỗi xảy ra, vui lòng thử lại.");
+    return;
+  }
+
+  const data = await res.json();
+  alert("Đóng tiền thành công!");
+
+  // Load lại phí để cập nhật trạng thái
+  loadFee();
+}
+async function loadBalance() {
+  const res = await fetch("/student/balance", {
+    headers: { "Authorization": "Bearer " + token }
+  });
+
+  if (!res.ok) return;
+
+  const data = await res.json(); // { balance: 123456 }
+
+  document.getElementById("balance-amount").textContent =
+    data.balance.toLocaleString() + " đ";
+}
+
+loadBalance();
+
+
+loadManager();
+loadRoom();
+loadUtility();
+loadMyRequest();
+
+</script>
+
+{% endblock %}

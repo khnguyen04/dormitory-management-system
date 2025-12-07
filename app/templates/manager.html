@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+
+{% block title %} Dashboard - Quản trị KTX {% endblock %}
+
+
+{% block content %}
+<header class="dashboard__header">
+  <h1 id="greeting">Xin chào, </h1>
+  <style>
+    .processing {
+    padding: 4px 10px;
+    background: #facc15;
+    color: #000;
+    border-radius: 4px;
+    font-size: 13px;
+    }   
+    .processed  {
+    padding: 4px 10px;
+    background: #30fa15;
+    color: #000;
+    border-radius: 4px;
+    font-size: 13px;
+    }
+    td span {
+      cursor: pointer; 
+    }
+  </style>
+</header>
+
+
+
+<section class="cards">
+  <div class="card">
+      <h2 id="total_student"></h2>
+      <p>Sinh viên đang ở</p>
+  </div>
+
+  <div class="card">
+      <h2 id="total_room"></h2>
+      <p>Phòng đang sử dụng</p>
+  </div>
+
+  <div class="card">
+      <h2 id="total_request"></h2>
+      <p>Yêu cầu chờ xử lý</p>
+  </div>
+
+  <div class="card">
+      <h2 id="total_unpaid_this_month"></h2>
+      <p>Phòng chưa đóng phí</p>
+  </div>
+</section>
+
+<section class="recent-requests">
+  <h2>Yêu cầu gần đây</h2>
+  <table>
+      <thead>
+          <tr>
+              <th>Sinh viên</th>
+              <th>Loại yêu cầu</th>
+              <th>Phòng</th>
+              <th>Thời gian</th>
+              <th>Trạng thái</th>
+              <!-- <th>Ghi chú</th> -->
+          </tr>
+      </thead>
+      <tbody id="request-tbody">
+      </tbody>
+  </table>
+</section>
+
+<script>
+    async function loadDashboard() {
+      try {
+        const token = localStorage.getItem("access_token");
+        const response = await fetch("/manager/dashboard", {
+            method: "GET",
+            headers: {
+                "Authorization": "Bearer " + token
+            }
+        });
+
+        if (!response.ok) {
+          if (response.status === 401) {
+            alert("Please log in again!");
+            window.location.href = "/login.html";
+          } else if (response.status === 403) {
+            alert("Access denied: not a manager");
+            window.location.href = "/login.html";
+          } else {
+            alert("Failed to load dashboard");
+          }
+          return;
+        }
+
+        const data = await response.json();
+        document.getElementById("greeting").textContent = "Xin chào, " + data.fullname;
+        document.getElementById("total_student").textContent = data.total_student;
+        document.getElementById("total_room").textContent = data.total_room - data.total_room_empty + "/" + data.total_room;
+        document.getElementById("total_request").textContent = data.total_request;
+        document.getElementById("total_unpaid_this_month").textContent = data.total_unpaid_this_month;
+
+      } catch (err) {
+        alert("Error: " + err.message);
+      }
+    }
+    loadDashboard();
+
+    async function loadRequest() {
+      try {
+        const token = localStorage.getItem("access_token");
+        const response = await fetch("/manager/request/all", {
+            method: "GET",
+            headers: {
+                "Authorization": "Bearer " + token
+            }
+        });
+
+        if (!response.ok) {
+          alert("There are currently no requests");
+          return;
+        }
+
+        const data = await response.json();
+        const tbody = document.getElementById("request-tbody");
+        tbody.innerHTML = "";
+
+        data.forEach(req => {
+          const tr = document.createElement("tr");
+
+          // Convert status
+          const statusText = req.status ? "Đã xử lý" : "Đang xử lý";
+          const statusClass = req.status ? "processed" : "processing ";
+
+          // Format thời gian
+          const date = new Date(req.created_at);
+          const formattedDate = `${date.getHours()}:${date.getMinutes().toString().padStart(2,'0')} ${date.getDate()}/${(date.getMonth()+1).toString().padStart(2,'0')}`;
+
+          tr.innerHTML = `
+            <td>${req.fullname}</td>
+            <td>${req.message}</td>
+            <td>${req.room_id}</td>
+            <td>${formattedDate}</td>
+            <td><span class="${statusClass}" data-id="${req.request_id}">${statusText}</span>
+              
+            </td>
+           
+          `;
+
+          tbody.appendChild(tr);
+      });
+        
+      } catch (err) {
+        alert("Error: " + err.message);
+      }
+    }
+
+    loadRequest()
+
+
+document.addEventListener("click", async (e) => {
+  if (e.target.tagName === "SPAN" && e.target.dataset.id) {
+    const requestId = e.target.dataset.id;
+
+    try {
+      const token = localStorage.getItem("access_token");
+      const response = await fetch(`/manager/request/${requestId}`, {
+        method: "PUT",
+        headers: {
+          "Authorization": "Bearer " + token,
+          "Content-Type": "application/json"
+        }
+      });
+
+      if (!response.ok) throw new Error("Không thể cập nhật request");
+
+      // Cập nhật UI
+      e.target.textContent = "Đã xử lý";
+      e.target.className = "processed";
+    } catch (err) {
+      alert("Error: " + err.message);
+    }
+  }
+});
+
+</script>
+  
+{% endblock %}

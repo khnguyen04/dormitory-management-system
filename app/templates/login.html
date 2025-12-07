@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Login Page</title>
+  <link rel="stylesheet" href="/static/css/login.css">
+  <!-- Font Awesome (nếu bạn dùng icon như fa-user, fa-lock...) -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap" >
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+</head>
+<body>
+  <div class="container">
+    <div class="screen">
+      <div class="screen__content">
+        <!-- <h1 style="text-align: center">Login</h1> -->
+        <form id="login-form" class="login">
+          <div class="login__field">
+            <i class="login__icon fas fa-user"></i>
+            <input type="text" id="username"  class="login__input" placeholder="User name" required>
+          </div>
+          <div class="login__field">
+            <i class="login__icon fas fa-lock"></i>
+            <input type="password" id="password" class="login__input" placeholder="Password" required>
+          </div>
+            <button class="button login__submit" type="submit">Login
+              <i class="button__icon fas fa-chevron-right"></i>
+            </button>
+        </form>
+      </div>		
+    </div>
+  </div>      
+  <!-- <h2>User Info</h2> -->
+  <!-- <pre id="user-info"></pre> -->
+
+  <script>
+    const form = document.getElementById('login-form');
+    // const userInfo = document.getElementById('user-info');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const username = document.getElementById('username').value;
+      const password = document.getElementById('password').value;
+
+      try {
+        //  Gửi username/password để lấy token
+        const tokenResponse = await fetch('/authenticate/token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({ username, password })
+        });
+
+        if (!tokenResponse.ok) throw new Error('Login failed');
+
+        const tokenData = await tokenResponse.json();
+        const token = tokenData.access_token;
+        localStorage.setItem("access_token", token);
+
+        //  Gửi request /authenticate/me/ để lấy thông tin user
+        const userResponse = await fetch('/authenticate/me/', {
+          headers: { 'Authorization': 'Bearer ' + token }
+        });
+        if (!userResponse.ok) throw new Error('Failed to fetch user info');
+
+        const user = await userResponse.json();
+        // userInfo.textContent = JSON.stringify(user, null, 2);
+
+        //  Kiểm tra role & gọi dashboard endpoint
+        if (user.role === "manager") {
+            window.location.href = "/manager";
+        } else if (user.role === "student"){
+            window.location.href = "/student";
+        } else {
+            alert("Unknown account type");
+        }
+
+        } catch (err) {
+            alert(err.message);
+        }
+    });
+  </script>
+</body>
+</html>

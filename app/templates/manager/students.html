@@ -1,0 +1,321 @@
+{% extends "base.html" %}
+
+{% block title %}Home Page{% endblock %}
+
+{% block content %}
+<header class="dashboard__header">
+  <h1 id="greeting">Xin chào, </h1>
+
+</header>
+
+<section">
+  <a id="btnAddStudent" class="action__button" >➕ Thêm sinh viên mới</a>
+</section>
+
+<!-- Form tạo phòng (ẩn ban đầu) -->
+<section id="formSection" style="display:none; margin-top: 20px;">
+
+  <form id="createStudentForm">
+    <label>
+      Mã sinh viên:
+      <input type="text" name="student_id" required>
+    </label>
+    <label>
+      Lớp:
+      <input type="text" name="class_name" required>
+    </label>
+    <label>
+      Họ tên:
+      <input type="text" name="fullname" required>
+    </label>
+    <label>
+      Số điện thoại:
+      <input type="text" name="phone" required>
+    </label>
+    <label>
+      Email:
+      <input type="email" name="email" required>
+    </label>
+    <label>
+      Giới tính:
+      <select name="gender" required>
+        <option value="male">Nam</option>
+        <option value="female">Nữ</option>
+      </select>
+    </label>
+    <label>
+      Số dư:
+      <input type="number" name="balance" required>
+    </label>
+    <button type="submit">Tạo sinh viên</button>
+  </form>  
+
+</section>
+
+<section>
+  <div id="studentsContainer"></div>
+</section>
+
+  <script>
+    // Load trang
+    async function loadDashboard() {
+      try {
+        const token = localStorage.getItem("access_token");
+        const response = await fetch("/manager/dashboard", {
+            method: "GET",
+            headers: {
+                "Authorization": "Bearer " + token
+            }
+        });
+
+        if (!response.ok) {
+          if (response.status === 401) {
+            alert("Please log in again!");
+            window.location.href = "/login.html";
+          } else if (response.status === 403) {
+            alert("Access denied: not a manager");
+            window.location.href = "/login.html";
+          } else {
+            alert("Failed to load dashboard");
+          }
+          return;
+        }
+
+        const data = await response.json();
+        document.getElementById("greeting").textContent = "Xin chào, " + data.fullname;
+      } catch (err) {
+        alert("Error: " + err.message);
+      }
+    }
+
+    loadDashboard();
+  </script>
+
+  <script>
+    // Load room
+    async function loadStudents(){
+        const token = localStorage.getItem("access_token");
+        try {
+            const response = await fetch("/manager/student/list", {
+                method: "GET",
+                headers: {
+                    "Authorization": "Bearer " + token
+                }
+            });
+    
+            const students = await response.json();
+            const genderMap = {
+              male: 'Nam',
+              female: 'Nữ',
+              other: 'Khác'
+            };
+            const container = document.getElementById("studentsContainer");
+            container.innerHTML = ""; // Xóa dữ liệu cũ
+    
+            // Tạo bảng
+            let tableHTML = `
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Mã sinh viên</th>
+                            <th>Họ tên</th>
+                            <th>Lớp</th>
+                            <th>Số điện thoại</th>
+                            <th>Email</th>
+                            <th>Giới tính</th>
+                            <th>Số dư</th>
+                            <th style="width:20%">Thêm</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+            `;
+    
+            students.forEach(s => {
+                tableHTML += `
+                    <tr>
+                        <td>${s.username}</td>
+                        <td>${s.fullname}</td>
+                        <td>${s.class_name}</td>
+                        <td>${s.phone}</td>
+                        <td>${s.email}</td>
+                        <td>${genderMap[s.gender]}</td>
+                        <td>${s.balance.toLocaleString()}</td>
+                        <td>
+                          <button class="update-btn" data-id="${s.account_id}">Update</button>
+                          <button class="delete-btn" data-id="${s.account_id}">Xóa</button>
+                        </td>
+                    </tr>
+                `;
+            });
+    
+            tableHTML += `
+                    </tbody>
+                </table>
+            `;
+    
+            container.innerHTML = tableHTML;
+    
+        } catch (error) {
+            console.error("Error:", error);
+            container.innerHTML = "<p>Không thể tải danh sách sinh viên.</p>";
+        }
+    }
+    
+    loadStudents();
+  </script>
+
+  <script>
+    // Add room btn
+    const btnAddStudent = document.getElementById('btnAddStudent');
+    const formSection = document.getElementById('formSection');
+
+    btnAddStudent.addEventListener('click', (e) => {
+        e.preventDefault(); // ngăn reload
+        formSection.style.display = 'block'; // hiển thị form
+    });
+
+  </script>
+
+  <script>
+    // room event
+    const form = document.getElementById("createStudentForm");
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault(); // ngăn reload trang
+    
+      const formData = new FormData(form);
+    
+      // Chuyển sang object
+      const data = {
+        student_id: formData.get("student_id"),
+        class_name: formData.get("class_name"),
+        fullname: formData.get("fullname"),
+        phone: formData.get("phone"),
+        email: formData.get("email"),
+        gender: formData.get("gender"),
+        balance:  formData.get("balance") ?? null
+      };
+    
+      try {
+        let response;
+        const token = localStorage.getItem("access_token"); 
+        if (form.dataset.updateId) {
+          const account_id = form.dataset.updateId;
+          response = await fetch(`/manager/student-update/${account_id}`, {
+          method: "PUT",
+          headers: {
+            "Authorization": "Bearer " + token,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify(data)
+          });
+          const result = await response.json();
+          alert("Cập nhật thành công");
+          location.reload();
+        }
+        else {
+          response = await fetch("/manager/student/create", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "Authorization": "Bearer " + token
+            },
+            body: JSON.stringify(data)
+          });
+          if (!response.ok) {
+              const err = await response.json().catch(() => ({ detail: "Unknown error" }));
+              alert("Lỗi: " + (err.detail || JSON.stringify(err)));
+              return;
+          }
+          const result = await response.json();
+          //JSON.stringify(result)
+          alert("Thêm sinh viên thành công");
+          location.reload();
+        }
+    
+        if (!response.ok) {
+          const err = await response.json();
+          alert("Error: " + (err.detail || JSON.stringify(err))); 
+          return;
+        }
+    
+        form.reset(); 
+      } catch (err) {
+        alert("Lỗi: " + err.message);
+      }
+    });
+  </script>
+
+  <script>
+    // Xử lý nút Update
+    document.addEventListener("click", async (e) => {
+      if (e.target.classList.contains("update-btn")) {
+        // thêm ở đây à
+        const account_id = e.target.dataset.id;
+        // Gọi API update ở đây
+        try {
+          const token = localStorage.getItem("access_token");
+          const response = await fetch(`/manager/student/${account_id}`, {
+            method: "GET",
+            headers: {
+              "Authorization": "Bearer " + token,
+              "Content-Type": "application/json"
+            }
+          });
+
+          if (!response.ok) throw new Error("Không thể lấy dữ liệu");
+          
+          const data = await response.json();
+          formSection.style.display = 'block';
+          // Lấy form và điền dữ liệu
+          const form = document.getElementById("createStudentForm");
+          form.student_id.value = data.username;           
+          form.student_id.readOnly = true;
+
+          form.fullname.value = data.fullname;
+          form.class_name.value = data.class_name;
+          form.phone.value = data.phone;
+          form.email.value = data.email;
+          form.gender.value = data.gender;
+          form.balance.value = data.balance;
+          
+          // Gọi API update
+          form.dataset.updateId = account_id;
+          const submitBtn = form.querySelector("button[type=submit]");
+          submitBtn.textContent = "Cập nhật";
+
+        } catch (err) {
+          alert("Error: " + err.message);
+        }
+      }
+    });
+
+    // Xử lý nút Xóa
+    document.addEventListener("click", async (e) => {
+      if (e.target.classList.contains("delete-btn")) {
+        const account_id = e.target.dataset.id;
+        if (confirm("Bạn có chắc muốn xóa không?")) {
+          // Gọi API delete ở đây
+          try{
+            const token = localStorage.getItem("access_token");
+            const response = await fetch(`/manager/student-delete/${account_id}`, {
+              method: "DELETE",
+              headers: {
+                "Authorization": "Bearer " + token,
+                "Content-Type": "application/json"
+              }
+            });
+            // const result = await response.json();
+            // alert(result.detail);
+            const text = await response.text();
+            alert(text);
+
+            location.reload();
+          }catch (err) {
+          alert("Error: " + err.message);
+          }
+        }
+      }
+    });
+
+  </script>
+{% endblock %}

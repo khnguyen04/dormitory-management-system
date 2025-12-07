@@ -1,0 +1,226 @@
+{% extends "base.html" %}
+
+{% block title %}Home Page{% endblock %}
+
+{% block content %}
+<header class="dashboard__header">
+  <h1 id="greeting">Xin chào, </h1>
+
+</header>
+
+<section">
+  <a id="btnAddStudent" class="action__button" >➕ Thêm hợp đồng mới</a>
+</section>
+
+<!-- Form tạo phòng (ẩn ban đầu) -->
+<section id="formSection" style="display:none; margin-top: 20px;">
+
+  <form id="createStudentForm">
+    <label>
+      Mã sinh viên:
+      <input type="text" name="student_id" required>
+    </label>
+    <label>
+      Mã phòng:
+      <input type="text" name="room_id" required>
+    </label>
+    <button type="submit">Tạo hợp đồng</button>
+  </form>  
+
+</section>
+
+<section>
+  <div id="rentsContainer"></div>
+</section>
+
+  <script>
+    // Load trang
+    async function loadDashboard() {
+      try {
+        const token = localStorage.getItem("access_token");
+        const response = await fetch("/manager/dashboard", {
+            method: "GET",
+            headers: {
+                "Authorization": "Bearer " + token
+            }
+        });
+
+        if (!response.ok) {
+          if (response.status === 401) {
+            alert("Please log in again!");
+            window.location.href = "/login.html";
+          } else if (response.status === 403) {
+            alert("Access denied: not a manager");
+            window.location.href = "/login.html";
+          } else {
+            alert("Failed to load dashboard");
+          }
+          return;
+        }
+
+        const data = await response.json();
+        document.getElementById("greeting").textContent = "Xin chào, " + data.fullname;
+      } catch (err) {
+        alert("Error: " + err.message);
+      }
+    }
+
+    loadDashboard();
+  </script>
+
+  <script>
+    // Load room
+    async function loadStudents(){
+        const token = localStorage.getItem("access_token");
+        try {
+            const response = await fetch("/manager/rent/list", {
+                method: "GET",
+                headers: {
+                    "Authorization": "Bearer " + token
+                }
+            });
+    
+            const students = await response.json();
+            const container = document.getElementById("rentsContainer");
+            container.innerHTML = ""; // Xóa dữ liệu cũ
+    
+            // Tạo bảng
+            let tableHTML = `
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Mã Phòng</th>
+                            <th>Mã sinh viên</th>
+                            <th>Họ tên</th>
+                            <th>Ngày ký</th>
+                            <th>Giá thuê</th>
+                            <th style="width:20%">Thêm</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+            `;
+    
+            students.forEach(s => {
+                tableHTML += `
+                    <tr>
+                        <td>${s.room_id}</td>
+                        <td>${s.username}</td>
+                        <td>${s.fullname}</td>
+                        <td>${s.room_rental_date}</td>
+                        <td>${s.price_per_month.toLocaleString()}</td>
+                        <td>
+                          <button class="delete-btn" data-id="${s.account_id}">Xóa</button>
+                        </td>
+                    </tr>
+                `;
+            });
+    
+            tableHTML += `
+                    </tbody>
+                </table>
+            `;
+    
+            container.innerHTML = tableHTML;
+    
+        } catch (error) {
+            console.error("Error:", error);
+            container.innerHTML = "<p>Không thể tải danh sách.</p>";
+        }
+    }
+    
+    loadStudents();
+  </script>
+
+  <script>
+    // Add room btn
+    const btnAddStudent = document.getElementById('btnAddStudent');
+    const formSection = document.getElementById('formSection');
+
+    btnAddStudent.addEventListener('click', (e) => {
+        e.preventDefault(); // ngăn reload
+        formSection.style.display = 'block'; // hiển thị form
+    });
+
+  </script>
+
+  <script>
+    // room event
+    const form = document.getElementById("createStudentForm");
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault(); // ngăn reload trang
+    
+      const formData = new FormData(form);
+    
+      // Chuyển sang object
+      const data = {
+        student_id: formData.get("student_id"),
+        room_id: formData.get("room_id"),
+      };
+    
+      try {
+        let response;
+        const token = localStorage.getItem("access_token"); 
+   
+          response = await fetch("/manager/rent/create", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "Authorization": "Bearer " + token
+            },
+            body: JSON.stringify(data)
+          });
+          if (!response.ok) {
+              const err = await response.json().catch(() => ({ detail: "Unknown error" }));
+              alert("Lỗi: " + (err.detail || JSON.stringify(err)));
+              return;
+          }
+          const result = await response.json();
+          //JSON.stringify(result)
+          alert("Tạo hợp đồng thành công");
+          location.reload();
+        
+    
+        if (!response.ok) {
+          const err = await response.json();
+          alert("Error: " + (err.detail || JSON.stringify(err))); 
+          return;
+        }
+    
+        form.reset(); 
+      } catch (err) {
+        alert("Lỗi: " + err.message);
+      }
+    });
+  </script>
+
+  <script>
+    // Xử lý nút Xóa
+    document.addEventListener("click", async (e) => {
+      if (e.target.classList.contains("delete-btn")) {
+        const account_id = e.target.dataset.id;
+        if (confirm("Bạn có chắc muốn xóa không?")) {
+          // Gọi API delete ở đây
+          try{
+            const token = localStorage.getItem("access_token");
+            const response = await fetch(`/manager/rent-delete/${account_id}`, {
+              method: "DELETE",
+              headers: {
+                "Authorization": "Bearer " + token,
+                "Content-Type": "application/json"
+              }
+            });
+            // const result = await response.json();
+            // alert(result.detail);
+            const text = await response.text();
+            alert(text);
+
+            location.reload();
+          }catch (err) {
+          alert("Error: " + err.message);
+          }
+        }
+      }
+    });
+
+  </script>
+{% endblock %}
