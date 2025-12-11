@@ -12,10 +12,13 @@ from app.models.account import Account
 from app.models.activesession import ActiveSession
 from pydantic import BaseModel
 
+import os
+
+
 # --- Configuration ---
-SECRET_KEY = "your-super-secret-key"
-ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 120
+SECRET_KEY = os.getenv("SECRET_KEY")
+ALGORITHM = os.getenv("ALGORITHM")
+ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES"))
 
 # Password Hashing
 pwd_context = PasswordHash.recommended()

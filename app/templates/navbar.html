@@ -1,20 +1,36 @@
 <!-- navbar.html -->
 <div class="navbar">
-  <div class="logo">Dormitory TDTU</div>
-    <nav class="nav-links">
+    <div class="left-side">
+        <div class="hamburger" id="hamburger">&#9776;</div>
+        <div class="logo">Dormitory TDTU</div>
+    </div>
+    <nav class="nav-links" id="nav-links">
         {% if role != "student" %}
               <a href="/manager">Dashboard</a>
               <a href="/manager/students">Sinh viên</a>
               <a href="/manager/rooms">Phòng</a>
               <a href="/manager/rents">Hợp đồng</a>
+
+              <!-- <a id="logout-btn-mobile" style="color: white; cursor: pointer;" class="mobile-logout"><span>Đăng xuất</span></a> -->
         {% endif %}
     </nav>
-    <div class="user-info">
-        <a href="#" id="logout-btn" style="color: white;"><span>Đăng xuất</span></a>
+    <div class="desktop-logout">
+        <a id="logout-btn" style="color: white; cursor: pointer;"><span>Đăng xuất</span></a>
   </div>
 </div>
 
 <style>
+.left-side {
+    display: flex;
+    align-items: center;
+    gap: 10px; 
+}
+/* .desktop-logout {
+    display: block;
+}
+.mobile-logout {
+    display: none;
+}    */
 .navbar {
     background: #1e3a8a;
     color: white;
@@ -39,6 +55,56 @@
 .nav-links a:hover {
     text-decoration: underline;
 }
+.hamburger {
+    display: none; 
+    font-size: 28px;
+    cursor: pointer;
+    color: white;
+}
+/* Mobile dưới 600px */
+@media (max-width: 600px) {
+    .nav-links {
+        display: none; /* ẩn menu */
+        position: absolute;
+        top: 60px; /* nằm dưới navbar */
+        left: 0;
+        width: 100%;
+        background: #1e3a8a;
+        flex-direction: column;
+        text-align: center;
+        padding: 10px 0;
+    }
+
+    .nav-links a {
+        margin: 10px 0;
+        display: block;
+    }
+
+    .hamburger {
+        display: block; /* hiện hamburger */
+    }
+
+    .navbar {
+        flex-wrap: wrap;
+        position: sticky;
+        top: 0;
+        z-index: 999; 
+        background-color: 1e3a8a;
+    }
+    /* .desktop-logout {
+        display: none;
+    }
+
+    .mobile-logout {
+        display: block;
+        color: white;
+    } */
+}
+
+/* Khi menu active */
+.nav-links.active {
+    display: flex;
+}
 </style>
 <script>
 
@@ -46,5 +112,15 @@ document.getElementById("logout-btn").addEventListener("click", function () {
     localStorage.removeItem("access_token");
     window.location.href = "/login";  
 });
+// document.getElementById("logout-btn-mobile").addEventListener("click", () => {
+//     localStorage.removeItem("access_token");
+//     window.location.href = "/login";
+// });
 
+const hamburger = document.getElementById("hamburger");
+const navLinks = document.getElementById("nav-links");
+
+hamburger.addEventListener("click", () => {
+    navLinks.classList.toggle("active");
+});
 </script>

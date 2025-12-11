@@ -16,3 +16,10 @@ class Account(Base):
 
     # Relationships
     student = relationship("Student", back_populates="account", uselist=False)
+
+    active_session = relationship(
+        "ActiveSession",
+        backref="account",
+        cascade="all, delete-orphan",
+        uselist=False  
+    )

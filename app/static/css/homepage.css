@@ -220,4 +220,49 @@ tbody tr:nth-child(even) {
   background-color: #3b5bdb;
 }
 
+@media (max-width: 600px) {
+  #greeting {
+      font-size: 24px !important; 
+  }
+ 
+    table, thead, tbody, th, td, tr {
+      display: block;
+    }
+  
+    thead tr {
+      display: none; 
+    }
+  
+    tbody tr {
+      margin-bottom: 15px;
+      border: 1px solid #ddd;
+      border-radius: 10px;
+      padding: 10px;
+      background: white;
+    }
+  
+    td {
+      text-align: right;
+      padding: 8px 10px;
+      position: relative;
+      border-bottom: 1px solid #f0f0f0;
+    }
+    td::before {
+      content: attr(data-label);
+      position: absolute;
+      left: 15px;
+      width: calc(50% - 15px);
+      text-align: left;
+      font-weight: bold;
+    }
+
+    td:not([data-label]) {
+      text-align: left;
+      padding: 8px 10px;
+      position: relative;
+      border-bottom: 1px solid #f0f0f0;
+    }
+
+}
+
 

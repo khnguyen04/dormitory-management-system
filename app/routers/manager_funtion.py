@@ -233,15 +233,14 @@ async def get_room_by_id(
 
     return room_info
 
-@router.put("/room/update/{room_id}", response_model=RoomSchema)
+@router.put("/room/update", response_model=RoomSchema)
 async def update_room(
-    room_id: str,
     data: RoomSchema, 
     db: Annotated[Session, Depends(get_db)],
     current_user: Annotated[Account, Depends(get_current_manager)]
 ):
     # Lấy phòng cần cập nhật
-    room = db.query(Rooms).filter(Rooms.room_id == room_id).first()
+    room = db.query(Rooms).filter(Rooms.room_id == data.room_id).first()
     if not room:
         raise HTTPException(status_code=404, detail="Room not found")
     
@@ -431,6 +430,16 @@ async def delete_student(
     if not account:
         raise HTTPException(status_code=404, detail="Account not found")
 
+    # Kiểm tra hợp đồng trong view
+    rental = db.query(ViewRentalInformation).filter(
+        ViewRentalInformation.account_id == account_id
+    ).first()
+    
+    if rental:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Cannot delete Student {account_id} because there is a rental contract for room {rental.room_id}"
+        )
     #
     db.delete(student)
     db.delete(account)

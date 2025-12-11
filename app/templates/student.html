@@ -47,6 +47,43 @@
     border: none;
     cursor: pointer;
   }
+  
+  /* Mobile (dưới 600px) */
+@media (max-width: 600px) {
+  #greeting {
+          font-size: 20px !important;
+      }
+  .cards {
+    flex-direction: column; /* xếp các card theo cột */
+    gap: 15px;
+  }
+
+  .card {
+    width: 100%; /* card chiếm toàn bộ chiều rộng */
+    padding: 12px;
+  }
+
+  table th, table td {
+    padding: 6px;
+    font-size: 14px;
+  }
+
+  .btn-send {
+    padding: 6px 12px;
+    font-size: 14px;
+  }
+  /* table th:nth-child(4),
+  table td:nth-child(4) {
+    display: none;
+  } */
+  table th, table td {
+    font-size: 14px;
+    padding: 6px;
+  }
+
+}
+
+
 </style>
 
 <div class="cards">
@@ -217,12 +254,12 @@ async function loadUtility() {
   data.forEach(u => {
     tbody.innerHTML += `
       <tr>
-        <td>${u.year}</td>
-        <td>${u.month}</td>
-        <td>${u.num_electricity_old}</td>
-        <td>${u.num_electricity_new}</td>
-        <td>${u.num_water_old}</td>
-        <td>${u.num_water_new}</td>
+        <td data-label="Năm">${u.year}</td>
+        <td data-label="Tháng">${u.month}</td>
+        <td data-label="Số điện cũ">${u.num_electricity_old}</td>
+        <td data-label="Số điện mới">${u.num_electricity_new}</td>
+        <td data-label="Số nước cũ">${u.num_water_old}</td>
+        <td data-label="Số nước mới">${u.num_water_new}</td>
       </tr>`;
   });
 }
@@ -246,18 +283,18 @@ async function loadFee() {
   const f = await res.json();
 
   document.getElementById("fee-result").innerHTML = `
-    <p>💵 <b>Tiền phòng:</b> ${f.room_fee.toLocaleString()} đ</p>
-    <p>⚡ <b>Tiền điện:</b> ${f.electricity_fee.toLocaleString()} đ</p>
-    <p>🚿 <b>Tiền nước:</b> ${f.water_fee.toLocaleString()} đ</p>
-    <p>📌 <b>Tổng cộng:</b> ${f.total_fee.toLocaleString()} đ</p>
-    <p>📌 <b>Trạng thái:</b>
+    <p><b>Tiền phòng:</b> ${f.room_fee.toLocaleString()} đ</p>
+    <p><b>Tiền điện:</b> ${f.electricity_fee.toLocaleString()} đ</p>
+    <p><b>Tiền nước:</b> ${f.water_fee.toLocaleString()} đ</p>
+    <p><b>Tổng cộng:</b> ${f.total_fee.toLocaleString()} đ</p>
+    <p><b>Trạng thái:</b>
       <span class="${f.is_paid ? "paid" : "unpaid"}">
         ${f.is_paid ? "ĐÃ ĐÓNG" : "CHƯA ĐÓNG"}
       </span>
     </p>
     ${!f.is_paid ? `
       <button class="btn-send" onclick="payFee(${year}, ${month})">
-        💳 Đóng tiền
+        Đóng tiền
       </button>
     `: ""}
   `;
@@ -303,7 +340,7 @@ async function loadMyRequest() {
     tbody.innerHTML += `
       <tr>
         <td>${r.message}</td>
-        <td>${d.getDate()}/${d.getMonth()+1} ${d.getHours()}:${d.getMinutes()}</td>
+        <td>${d.getHours()}:${d.getMinutes()} ${d.getDate()}/${d.getMonth()+1}/${d.getFullYear()}</td>
         <td class="${r.status ? "paid" : "unpaid"}">
           ${r.status ? "ĐÃ XỬ LÝ" : "ĐANG XỬ LÝ"}
         </td>

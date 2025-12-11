@@ -44,7 +44,7 @@ async def student_page(request: Request):
 async def student_dashboard(
     current_user: Annotated[Account, Depends(get_current_student)]
 ):
-    return {"msg": f"Welcome student {current_user.fullname}"}
+    return {"fullname": current_user.fullname}
 
 # ============================================================
 # Pydantic Schemas

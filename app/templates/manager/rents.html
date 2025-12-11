@@ -101,12 +101,13 @@
             `;
     
             students.forEach(s => {
+                const d = new Date(s.room_rental_date);
                 tableHTML += `
                     <tr>
                         <td>${s.room_id}</td>
                         <td>${s.username}</td>
                         <td>${s.fullname}</td>
-                        <td>${s.room_rental_date}</td>
+                        <td>${d.getHours()}:${d.getMinutes()} ${d.getDate()}/${d.getMonth()+1}/${d.getFullYear()}</td>
                         <td>${s.price_per_month.toLocaleString()}</td>
                         <td>
                           <button class="delete-btn" data-id="${s.account_id}">Xóa</button>

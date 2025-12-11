@@ -12,4 +12,4 @@ class Rooms(Base):
     current_people = Column(Integer, nullable=False)
 
     rentals = relationship("RentalInformation", back_populates="rooms")
-    utilities = relationship("Utility", back_populates="rooms")
+    utilities = relationship("Utility", cascade="all, delete-orphan",back_populates="rooms")
